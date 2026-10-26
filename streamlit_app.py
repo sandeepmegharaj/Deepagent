@@ -63,23 +63,34 @@ DATA_EXTENSIONS = TABULAR_EXTENSIONS
 UPLOAD_EXTENSIONS = SUPPORTED_UPLOAD_EXTENSIONS
 
 load_dotenv(ROOT_DIR / ".env")
+load_dotenv(ROOT_DIR.parent / ".env")
+
+def is_valid_secret(val: Any) -> bool:
+    if not val:
+        return False
+    s = str(val).strip()
+    return not (s.startswith("your_") and s.endswith("_here")) and bool(s)
+
 
 # Propagate secrets from Streamlit Cloud st.secrets into os.environ
 try:
     for sec_k, sec_v in st.secrets.items():
-        if isinstance(sec_v, str):
-            if sec_k not in os.environ or not os.environ[sec_k]:
+        if isinstance(sec_v, str) and is_valid_secret(sec_v):
+            curr = os.environ.get(sec_k, "")
+            if not is_valid_secret(curr):
                 os.environ[sec_k] = sec_v.strip()
         elif isinstance(sec_v, dict):
             for sub_k, sub_v in sec_v.items():
-                if isinstance(sub_v, str) and (sub_k not in os.environ or not os.environ[sub_k]):
-                    os.environ[sub_k] = sub_v.strip()
+                if isinstance(sub_v, str) and is_valid_secret(sub_v):
+                    curr = os.environ.get(sub_k, "")
+                    if not is_valid_secret(curr):
+                        os.environ[sub_k] = sub_v.strip()
 except Exception:
     pass
 
 # Propagate custom endpoint and normalize Azure AI / OpenAI base URL
 for env_k in ("OPENAI_API_KEY", "OPENAI_BASE_URL", "OPENAI_API_BASE", "GROQ_API_KEY", "TAVILY_API_KEY"):
-    if os.getenv(env_k):
+    if os.getenv(env_k) and is_valid_secret(os.getenv(env_k)):
         os.environ[env_k] = os.getenv(env_k).strip()
 
 openai_base = os.getenv("OPENAI_BASE_URL") or os.getenv("OPENAI_API_BASE")
@@ -102,20 +113,16 @@ from tavily import TavilyClient
 def get_secret(name: str) -> str | None:
     """Read a setting from environment variables, then Streamlit secrets."""
     value = os.getenv(name)
-    if not value:
+    if not is_valid_secret(value):
         try:
             value = st.secrets.get(name)
         except (FileNotFoundError, KeyError, TypeError):
             value = None
 
-    if not value:
+    if not is_valid_secret(value):
         return None
 
-    str_val = str(value).strip()
-    if (str_val.startswith("your_") and str_val.endswith("_here")) or not str_val:
-        return None
-
-    return str_val
+    return str(value).strip()
 
 
 def load_styles() -> str:
@@ -472,15 +479,25 @@ DEFAULT_SYSTEM_PROMPT = (
     "artifacts instead of pasting their contents unless asked. Always cite "
     "sources when research was involved."
 )
-MODEL_OPTIONS = ("openai:gpt-5",)
-FALLBACK_OPTIONS = ("None",)
+MODEL_OPTIONS = (
+    "openai:gpt-5",
+    "groq:openai/gpt-oss-120b",
+)
+FALLBACK_OPTIONS = (
+    "groq:openai/gpt-oss-120b",
+    "None",
+)
 
 
 def model_label(model_name: str) -> str:
     """Show a short model name while retaining its provider-qualified value."""
     if model_name == "None":
         return "None"
-    return "ChatGPT-5"
+    if "groq" in model_name:
+        return "Groq (GPT-OSS 120B)"
+    if "gpt-5" in model_name:
+        return "ChatGPT-5"
+    return model_name
 
 
 def sync_model_selection(source_key: str, target_key: str) -> None:
