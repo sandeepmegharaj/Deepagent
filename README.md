@@ -1,13 +1,6 @@
----
-title: Deep Agents
-emoji: 🤖
-colorFrom: gray
-colorTo: green
-sdk: docker
-app_port: 7860
----
-
 # Deep Agents
+
+**Live Demo:** [https://deepagent.streamlit.app/](https://deepagent.streamlit.app/)
 
 Deep Agents is an enterprise-ready multi-agent AI system powered by Azure AI Services and Azure OpenAI Service. It orchestrates specialized autonomous agents using GPT-4o to perform complex reasoning, live web research with citations, automated dataset profiling, and interactive visual analytics within a ChatGPT-style workspace.
 

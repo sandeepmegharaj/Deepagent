@@ -174,15 +174,15 @@ cp .env.example .env
 Then replace the placeholder. Never commit `.env`; it is ignored by the
 project's `.gitignore`.
 
-### Hugging Face Spaces
+### Streamlit Cloud
 
-Open your Space's **Settings → Variables and secrets**, and add repository secrets:
+Open the deployed app's **Settings → Secrets**, and add:
 
-```dotenv
-OPENAI_API_KEY=your_openai_api_key_here
-OPENAI_BASE_URL=your_azure_or_openai_base_url_here
-GROQ_API_KEY=your_groq_api_key_here
-TAVILY_API_KEY=your_tavily_api_key_here
+```toml
+OPENAI_API_KEY = "your_openai_api_key_here"
+OPENAI_BASE_URL = "your_azure_or_openai_base_url_here"
+GROQ_API_KEY = "your_groq_api_key_here"
+TAVILY_API_KEY = "your_tavily_api_key_here"
 ```
 
 `OPENAI_BASE_URL` is optional if using standard OpenAI. Tavily is optional for basic chat, but required for live web research. An OpenAI key is needed for the default model; configure the selected provider's key if you change models.
@@ -212,12 +212,12 @@ GitHub issues, screenshots, or chat messages that will be committed.
 12. Before pushing to GitHub, confirm `.env` is not listed by `git status` and
     no key appears in the diff.
 
-## 10. GitHub and Hugging Face Spaces deployment checklist
+## 10. GitHub and deployment checklist
 
-- Push the source code, `Dockerfile`, `.dockerignore`, skills, notebooks, `.env.example`, and `requirements.txt`.
+- Push the source code, skills, notebooks, `.env.example`, `requirements.txt`, and lock file.
 - Do not push `.env` or any real secret.
-- On Hugging Face Spaces, create a **Docker** Space (`sdk: docker`, `app_port: 7860` in `README.md`).
-- Add `OPENAI_API_KEY` (and optional `OPENAI_BASE_URL`, `GROQ_API_KEY`, `TAVILY_API_KEY`) under Space **Settings → Variables and secrets**.
+- In Streamlit Cloud, select `streamlit_app.py` as the main file.
+- Add the secrets in the Streamlit Secrets panel.
 - Use the default GPT-4o model for the first deployment.
 - Test a normal question, a file-writing task, and a research task after
   deployment.
