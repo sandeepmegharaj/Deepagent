@@ -17,6 +17,7 @@ dark workspace and inline interactive data analytics.
 Run with:  streamlit run streamlit_app.py
 """
 
+import hashlib
 import json
 import os
 import uuid
@@ -35,7 +36,7 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
-from dotenv import load_dotenv
+from dotenv import dotenv_values, load_dotenv
 from pydantic import BaseModel, Field
 from data_tools import (
     DOCUMENT_EXTENSIONS,
@@ -62,6 +63,11 @@ UPLOAD_EXTENSIONS = SUPPORTED_UPLOAD_EXTENSIONS
 
 load_dotenv(ROOT_DIR / ".env")
 load_dotenv(ROOT_DIR.parent / ".env")
+_dotenv_keys: set[str] = set()
+for _env_path in (ROOT_DIR / ".env", ROOT_DIR.parent / ".env"):
+    if _env_path.is_file():
+        _dotenv_keys.update(k for k, v in dotenv_values(_env_path).items() if v)
+
 
 def is_valid_secret(val: Any) -> bool:
     if not val:
@@ -74,14 +80,12 @@ def is_valid_secret(val: Any) -> bool:
 try:
     for sec_k, sec_v in st.secrets.items():
         if isinstance(sec_v, str) and is_valid_secret(sec_v):
-            curr = os.environ.get(sec_k, "")
-            if not is_valid_secret(curr):
+            if sec_k not in _dotenv_keys or not is_valid_secret(os.environ.get(sec_k, "")):
                 os.environ[sec_k] = sec_v.strip()
         elif isinstance(sec_v, dict):
             for sub_k, sub_v in sec_v.items():
                 if isinstance(sub_v, str) and is_valid_secret(sub_v):
-                    curr = os.environ.get(sub_k, "")
-                    if not is_valid_secret(curr):
+                    if sub_k not in _dotenv_keys or not is_valid_secret(os.environ.get(sub_k, "")):
                         os.environ[sub_k] = sub_v.strip()
 except Exception:
     pass
@@ -94,8 +98,10 @@ for env_k in ("OPENAI_API_KEY", "OPENAI_BASE_URL", "OPENAI_API_BASE", "GROQ_API_
 openai_base = os.getenv("OPENAI_BASE_URL") or os.getenv("OPENAI_API_BASE")
 if openai_base:
     clean_base = openai_base.rstrip("/")
-    if clean_base.endswith("/responses"):
-        clean_base = clean_base[:-len("/responses")]
+    for suffix in ("/responses", "/chat/completions", "/models"):
+        if clean_base.endswith(suffix):
+            clean_base = clean_base[: -len(suffix)]
+            break
     os.environ["OPENAI_BASE_URL"] = clean_base
     os.environ["OPENAI_API_BASE"] = clean_base
 
@@ -502,40 +508,46 @@ def model_is_configured(model_name: str) -> bool:
 def build_agent(cfg: dict):
     """Create a deep agent wired up according to the sidebar configuration."""
     seed_files = {}
+    # Groq on-demand models enforce an 8,000 TPM cap; trim bulky context/subagents
+    # so requests stay within budget while preserving direct supervisor tools.
+    compact_groq = cfg["model"].startswith("groq:")
+    use_agents_md = cfg["use_agents_md"] and not compact_groq
+    use_skills = cfg["use_skills"] and not compact_groq
+    use_subagents = cfg["use_subagents"] and not compact_groq
 
     # --- backend selection (notebook 3) -----------------------------------
     if cfg["backend"] == "StateBackend (in-state, per thread)":
         backend = StateBackend()
         # StateBackend has no disk access -> seed AGENTS.md + skills into state
-        if cfg["use_agents_md"]:
+        if use_agents_md:
             seed_files["/projects/AGENTS.md"] = create_file_data(load_agents_md())
-        if cfg["use_skills"]:
+        if use_skills:
             seed_files.update(load_skill_seed_files())
-        memory_paths = ["/projects/AGENTS.md"] if cfg["use_agents_md"] else None
+        memory_paths = ["/projects/AGENTS.md"] if use_agents_md else None
 
     elif cfg["backend"] == "FilesystemBackend (real disk)":
         # virtual_mode=True confines the agent inside deepagentsdemo/
         backend = FilesystemBackend(root_dir=str(DEMO_DIR), virtual_mode=True)
         # AGENTS.md and skills/ already exist on disk — nothing to seed
-        memory_paths = ["/projects/AGENTS.md"] if cfg["use_agents_md"] else None
+        memory_paths = ["/projects/AGENTS.md"] if use_agents_md else None
 
     else:  # StoreBackend (cross-thread memory)
         store = st.session_state.store
         backend = StoreBackend(store=store, namespace=lambda rt: ("memories",))
         # Seed durable memory into the store once per session
         if not st.session_state.get("store_seeded"):
-            if cfg["use_agents_md"]:
+            if use_agents_md:
                 store.put(("memories",), "/projects/AGENTS.md",
                           create_file_data(load_agents_md()))
-            if cfg["use_skills"]:
+            if use_skills:
                 for path, data in load_skill_seed_files().items():
                     store.put(("memories",), path, data)
             st.session_state.store_seeded = True
-        memory_paths = ["/projects/AGENTS.md"] if cfg["use_agents_md"] else None
+        memory_paths = ["/projects/AGENTS.md"] if use_agents_md else None
 
     # --- subagents (notebook 4) --------------------------------------------
     subagents = []
-    if cfg["use_subagents"]:
+    if use_subagents:
         subagents.append({
             "name": "research-agent",
             "description": "Used to research more in depth questions",
@@ -607,7 +619,7 @@ def build_agent(cfg: dict):
     )
     if subagents:
         kwargs["subagents"] = subagents
-    if cfg["use_skills"]:
+    if use_skills:
         kwargs["skills"] = ["/skills/"]  # notebook 2: Agent Skills
     if memory_paths:
         kwargs["memory"] = memory_paths  # notebook 2: memory= context loading
@@ -1116,9 +1128,23 @@ def invoke_with_fallback(
             "model": fallback_model,
             "fallback_model": "None",
             "analyst_model": "Primary model",
+            "use_agents_md": False if fallback_model.startswith("groq:") else cfg["use_agents_md"],
+            "use_skills": False if fallback_model.startswith("groq:") else cfg["use_skills"],
+            "use_subagents": False if fallback_model.startswith("groq:") else cfg["use_subagents"],
         }
         fallback_agent, _ = build_agent(fallback_cfg)
-        return fallback_agent.invoke(payload, config=config)
+        fallback_payload = dict(payload)
+        if fallback_model.startswith("groq:") and isinstance(payload.get("files"), dict):
+            trimmed_files = {
+                path: value
+                for path, value in payload["files"].items()
+                if path != "/projects/AGENTS.md" and not path.startswith("/skills/")
+            }
+            if trimmed_files:
+                fallback_payload["files"] = trimmed_files
+            else:
+                fallback_payload.pop("files", None)
+        return fallback_agent.invoke(fallback_payload, config=config)
 
     if st.session_state.get("fallback_active"):
         return invoke_fallback(), True
@@ -1133,9 +1159,10 @@ def invoke_with_fallback(
         ):
             raise primary_error
 
-        st.session_state.fallback_active = True
         try:
-            return invoke_fallback(), True
+            result = invoke_fallback()
+            st.session_state.fallback_active = True
+            return result, True
         except Exception as fallback_error:
             raise RuntimeError(
                 "The primary model failed and the fallback model also failed. "
@@ -1375,8 +1402,9 @@ def render_chat_workspace(cfg: dict[str, Any]) -> None:
         if base_prompt:
             agent_prompt = (
                 f"{base_prompt}\n\n"
-                f"[Uploaded file(s): {files_summary}. Analyze these datasets using "
-                f"the data analysis tools and provide a clear, comprehensive report with metrics and key findings.]"
+                f"[Uploaded file(s): {files_summary}. Inspect and analyze the "
+                f"uploaded file(s) using the document or data tools and provide a clear, "
+                f"comprehensive report with key findings.]"
             )
         else:
             agent_prompt = (
@@ -1434,6 +1462,11 @@ def render_chat_workspace(cfg: dict[str, Any]) -> None:
                 result, fallback_used = invoke_with_fallback(cfg, payload, config)
             except Exception as exc:
                 st.error(f"Agent error: {exc}")
+                if "401" in str(exc) or "Access denied" in str(exc):
+                    st.info(
+                        "Verify that `OPENAI_API_KEY` and `OPENAI_BASE_URL` in `.env` "
+                        "or Streamlit Cloud Secrets match an active Azure/OpenAI resource."
+                    )
                 st.stop()
         if fallback_used:
             st.info("The primary model encountered an issue, so the fallback model handled it.")
@@ -1648,8 +1681,14 @@ cfg = {
     "system_prompt": system_prompt,
 }
 
-# Rebuild the agent only when the configuration changes
-cfg_key = f"{sorted(cfg.items())}|configured={model_is_configured(cfg['model'])}"
+# Rebuild the agent when configuration or provider secrets change
+_secret_sig = hashlib.sha256(
+    "|".join(
+        get_secret(k) or ""
+        for k in ("OPENAI_API_KEY", "OPENAI_BASE_URL", "GROQ_API_KEY", "TAVILY_API_KEY")
+    ).encode("utf-8")
+).hexdigest()[:12]
+cfg_key = f"{sorted(cfg.items())}|configured={model_is_configured(cfg['model'])}|sec={_secret_sig}"
 if st.session_state.get("cfg_key") != cfg_key:
     st.session_state.fallback_active = False
     if model_is_configured(cfg["model"]):
