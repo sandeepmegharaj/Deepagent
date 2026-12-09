@@ -37,7 +37,7 @@ provides them. Never paste a real key into source code, a prompt, a commit,
 or a public project file. The repository ignores `.env` and
 `.streamlit/secrets.toml`.
 
-`OPENAI_API_KEY` is required for the default `openai:gpt-5` model.
+`OPENAI_API_KEY` is required for the default `openai:gpt-4o` model.
 `TAVILY_API_KEY` is optional for normal chat but required for live web search.
 Set the key for whichever provider you select in Agent settings.
 
@@ -57,7 +57,7 @@ python -m pip install -r requirements.txt
 streamlit run streamlit_app.py
 ```
 
-Use Python 3.11 or newer. The default model is `openai:gpt-5`.
+Use Python 3.11 or newer. The default model is `openai:gpt-4o`.
 
 ## 5. First smoke test
 

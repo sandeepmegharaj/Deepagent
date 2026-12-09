@@ -480,7 +480,7 @@ DEFAULT_SYSTEM_PROMPT = (
     "sources when research was involved."
 )
 MODEL_OPTIONS = (
-    "openai:gpt-5",
+    "openai:gpt-4o",
     "groq:openai/gpt-oss-120b",
 )
 FALLBACK_OPTIONS = (
@@ -495,8 +495,8 @@ def model_label(model_name: str) -> str:
         return "None"
     if "groq" in model_name:
         return "Groq (GPT-OSS 120B)"
-    if "gpt-5" in model_name:
-        return "ChatGPT-5"
+    if "gpt-4o" in model_name:
+        return "ChatGPT-4o"
     return model_name
 
 
@@ -1693,9 +1693,9 @@ if "active_page" not in st.session_state:
     st.session_state.active_page = "chat"
 if "queued_prompt" not in st.session_state:
     st.session_state.queued_prompt = None
-if "sidebar_model" not in st.session_state:
+if st.session_state.get("sidebar_model") not in MODEL_OPTIONS:
     st.session_state.sidebar_model = MODEL_OPTIONS[0]
-if "composer_model" not in st.session_state:
+if st.session_state.get("composer_model") not in MODEL_OPTIONS:
     st.session_state.composer_model = st.session_state.sidebar_model
 
 # --- sidebar configuration ---------------------------------------------------

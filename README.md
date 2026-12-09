@@ -2,7 +2,7 @@
 
 **Live Demo:** [https://deepagent.streamlit.app/](https://deepagent.streamlit.app/)
 
-Deep Agents is an enterprise-ready multi-agent AI system powered by Azure AI Services and Azure OpenAI Service. It orchestrates specialized autonomous agents using GPT-5 to perform complex reasoning, live web research with citations, automated dataset profiling, and interactive visual analytics within a ChatGPT-style workspace.
+Deep Agents is an enterprise-ready multi-agent AI system powered by Azure AI Services and Azure OpenAI Service. It orchestrates specialized autonomous agents using GPT-4o to perform complex reasoning, live web research with citations, automated dataset profiling, and interactive visual analytics within a ChatGPT-style workspace.
 
 ---
 
@@ -10,7 +10,7 @@ Deep Agents is an enterprise-ready multi-agent AI system powered by Azure AI Ser
 
 ### Azure AI–Powered Intelligence
 
-- Deployed on Azure AI Foundry and Azure OpenAI Service using enterprise-grade GPT-5 models.
+- Deployed on Azure AI Foundry and Azure OpenAI Service using enterprise-grade GPT-4o models.
 - Secure API gateway integration with support for custom endpoints, high-throughput workloads, and fallback routing.
 
 ### Three Autonomous Specialist Agents
@@ -44,7 +44,7 @@ Deep Agents is an enterprise-ready multi-agent AI system powered by Azure AI Ser
 
 | Layer | Technologies |
 |---|---|
-| AI and Model Layer | Azure AI Services, Azure OpenAI Service (GPT-5), Groq |
+| AI and Model Layer | Azure AI Services, Azure OpenAI Service (GPT-4o), Groq |
 | Agent Architecture | DeepAgents multi-agent engine, stateful orchestration |
 | Frontend and UI | Streamlit, custom vanilla CSS, dark minimalist design |
 | Data and Visual Analytics | Pandas, Plotly Express, OpenPyXL, PyPDF |

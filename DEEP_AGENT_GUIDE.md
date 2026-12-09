@@ -161,7 +161,7 @@ application status footer remain available across pages.
 ### Local run
 
 Place provider keys in a file named `.env` at the project root, next to
-`streamlit_app.py` and `pyproject.toml`. The current default is `openai:gpt-5`:
+`streamlit_app.py` and `pyproject.toml`. The current default is `openai:gpt-4o`:
 
 ```dotenv
 OPENAI_API_KEY=your_openai_api_key_here
@@ -202,7 +202,7 @@ GitHub issues, screenshots, or chat messages that will be committed.
    `pip install -r requirements.txt`.
 5. Start the app with `uv run streamlit run streamlit_app.py`, or run
    `streamlit run streamlit_app.py` inside the activated environment.
-6. Keep the default GPT-5 model, `StateBackend`, AGENTS context, skills, and
+6. Keep the default GPT-4o model, `StateBackend`, AGENTS context, skills, and
    sub-agents enabled for the first test.
 7. Configure another provider key if you change the model selection.
 8. Ask: `Create /notes/hello.txt with the text Hello from the agent, then read it back.`
@@ -222,6 +222,6 @@ GitHub issues, screenshots, or chat messages that will be committed.
 - Do not push `.env` or any real secret.
 - In Streamlit Cloud, select `streamlit_app.py` as the main file.
 - Add the secrets in the Streamlit Secrets panel.
-- Use the default GPT-5 model for the first deployment.
+- Use the default GPT-4o model for the first deployment.
 - Test a normal question, a file-writing task, and a research task after
   deployment.
