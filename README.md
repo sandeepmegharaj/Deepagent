@@ -6,7 +6,7 @@ An enterprise-ready, multi-agent AI system powered by **Azure AI Services** and 
 
 ---
 
-## #Ky Features
+## Key Features
 
 - ** Azure AI-Powered Intelligence:**
   - Deployed on **Azure AI Foundry / Azure OpenAI Services** using enterprise-grade models (`ChatGPT-5 / GPT-5`).
