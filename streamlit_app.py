@@ -3,7 +3,7 @@ Deep Agents Chatbot - Streamlit app
 ===================================
 A conversational chatbot built on the `deepagents` library that keeps the
 agent behavior from the accompanying notebooks with a provider-configurable
-dark workspace, a left-hand file explorer, and a built-in Data Lab.
+dark workspace and inline interactive data analytics.
 
 1-basicsdeepagent.ipynb   -> create_deep_agent, custom model, custom system
                              prompt, custom tools (Tavily web search),
@@ -43,11 +43,9 @@ from data_tools import (
     MAX_DOCUMENT_CHARS,
     SUPPORTED_UPLOAD_EXTENSIONS,
     TABULAR_EXTENSIONS,
-    build_quality_dashboard_html,
     create_chart_spec,
     data_quality_report,
     extract_document_text as extract_uploaded_document_text,
-    list_excel_sheets as get_excel_sheets,
     list_upload_files,
     load_tabular_file,
     safe_upload_path,
@@ -220,32 +218,6 @@ def extract_document_text(
         metadata.st_mtime_ns,
         metadata.st_size,
     )
-
-
-@st.cache_data(show_spinner=False)
-def _cached_quality_report(
-    file_name: str,
-    sheet_name: str | None,
-    modified_ns: int,
-    file_size: int,
-) -> dict[str, Any]:
-    frame, _ = _cached_load_data_frame(
-        file_name, sheet_name, modified_ns, file_size
-    )
-    return data_quality_report(frame)
-
-
-@st.cache_data(show_spinner=False)
-def _cached_dashboard_html(
-    file_name: str,
-    sheet_name: str | None,
-    modified_ns: int,
-    file_size: int,
-) -> str:
-    frame, _ = _cached_load_data_frame(
-        file_name, sheet_name, modified_ns, file_size
-    )
-    return build_quality_dashboard_html(frame, file_name, sheet_name)
 
 
 @st.cache_data(show_spinner=False)
@@ -1218,7 +1190,7 @@ def render_blog_page() -> None:
     capabilities = [
         "Multi-step planning", "Web research", "File creation and editing",
         "Conversation memory", "Data quality checks", "Excel worksheets",
-        "PDF text extraction", "Downloadable HTML dashboards",
+        "PDF text extraction", "Interactive charts",
     ]
     cap_cols = st.columns(4)
     for index, label in enumerate(capabilities):
@@ -1247,8 +1219,8 @@ def render_blog_page() -> None:
             st.warning(f"The optional sample file could not be read: {exc}")
     else:
         st.info(
-            "No COVID demo CSV is bundled with this project. Upload a CSV or "
-            "Excel file in Data files to use the Data Lab."
+            "No COVID demo CSV is bundled with this project. Attach a CSV, "
+            "Excel, JSON, PDF, or TXT file in chat to analyze it."
         )
 
     # --- Example Report Section ---
@@ -1322,185 +1294,9 @@ def render_blog_page() -> None:
                 st.rerun()
 
 
-def render_data_lab() -> None:
-    """Render deterministic data checks and bounded document extraction."""
-    st.markdown("### Data Lab")
-    st.caption(
-        f"Local inspection, capped at {MAX_ANALYSIS_ROWS:,} rows. "
-        "No opaque quality score is used."
-    )
-    mode = st.radio(
-        "Choose a workspace",
-        ["Tabular data", "PDF and text"],
-        horizontal=True,
-        label_visibility="collapsed",
-    )
-    uploaded = list_data_files().get("files", [])
-
-    if mode == "Tabular data":
-        files = [item["name"] for item in uploaded if f'.{item["type"]}' in DATA_EXTENSIONS]
-        if not files:
-            st.info("Upload a CSV, JSON, or XLSX file from the Data files panel to begin.")
-            return
-
-        file_name = st.selectbox("Data file", files, key="data_lab_file")
-        sheet_name = None
-        if Path(file_name).suffix.lower() == ".xlsx":
-            try:
-                sheet_names = get_excel_sheets(UPLOAD_DIR, file_name)
-            except (ImportError, OSError, ValueError) as exc:
-                st.error(f"Could not read workbook sheets: {exc}")
-                return
-            if not sheet_names:
-                st.warning("This workbook has no worksheets.")
-                return
-            sheet_name = st.selectbox("Worksheet", sheet_names, key="data_lab_sheet")
-
-        try:
-            frame, _ = _load_data_frame(file_name, sheet_name)
-            path = _safe_data_path(file_name)
-            metadata = path.stat()
-            quality = _cached_quality_report(
-                file_name, sheet_name, metadata.st_mtime_ns, metadata.st_size
-            )
-        except (ImportError, OSError, ValueError, TypeError) as exc:
-            st.error(f"Could not analyze this file: {exc}")
-            return
-        if frame.empty:
-            st.warning("This file or worksheet is empty.")
-            return
-
-        metrics = st.columns(4)
-        metrics[0].metric("Rows analyzed", f"{quality['rows_analyzed']:,}")
-        metrics[1].metric("Columns", f"{quality['columns_analyzed']:,}")
-        metrics[2].metric("Missing cells", f"{quality['missing_cells']:,}")
-        metrics[3].metric("Duplicate rows", f"{quality['duplicate_rows']:,}")
-        st.caption(f"Source: {file_name}" + (f" / {sheet_name}" if sheet_name else ""))
-
-        if quality["findings"]:
-            st.markdown("#### Findings")
-            st.dataframe(
-                pd.DataFrame(quality["findings"]), width="stretch", hide_index=True
-            )
-        else:
-            st.success("No common data-quality issues were detected in the analyzed rows.")
-
-        missing_rows = [item for item in quality["missing_by_column"] if item["missing"]]
-        if missing_rows:
-            st.markdown("#### Missingness profile")
-            missing_frame = (
-                pd.DataFrame(missing_rows)
-                .sort_values("missing_percent", ascending=True)
-                .tail(20)
-            )
-            chart_height = max(300, min(680, 52 * len(missing_frame) + 110))
-            figure = px.bar(
-                missing_frame,
-                x="missing_percent",
-                y="column",
-                orientation="h",
-                color="missing_percent",
-                color_continuous_scale=["#28584c", "#54d2a0"],
-                custom_data=["missing"],
-            )
-            figure.update_traces(
-                marker_line_width=0,
-                texttemplate="%{x:.1f}%",
-                textposition="outside",
-                cliponaxis=False,
-                hovertemplate=(
-                    "<b>%{y}</b><br>%{x:.2f}% missing"
-                    "<br>%{customdata[0]:,} cells<extra></extra>"
-                ),
-            )
-            maximum = float(missing_frame["missing_percent"].max())
-            figure.update_xaxes(range=[0, min(100, max(1, maximum * 1.25))])
-            figure.update_layout(coloraxis_showscale=False)
-            figure = _style_chart(
-                figure,
-                "Missing values by column",
-                "Missing cells (%)",
-                None,
-                height=chart_height,
-            )
-            st.plotly_chart(
-                figure,
-                width="stretch",
-                key=f"quality-missing-{file_name}-{sheet_name or 'default'}",
-                config={"responsive": True, "displaylogo": False},
-            )
-
-        with st.expander("Preview the first 100 rows", expanded=False):
-            st.dataframe(frame.head(100), width="stretch", hide_index=True)
-
-        dashboard = _cached_dashboard_html(
-            file_name, sheet_name, metadata.st_mtime_ns, metadata.st_size
-        )
-        safe_stem = Path(file_name).stem.replace(" ", "-")
-        st.download_button(
-            "Download HTML dashboard",
-            dashboard,
-            file_name=f"{safe_stem}-quality-dashboard.html",
-            mime="text/html",
-            width="stretch",
-        )
-        if quality["findings"]:
-            findings_csv = pd.DataFrame(quality["findings"]).to_csv(index=False)
-            st.download_button(
-                "Download findings CSV",
-                findings_csv,
-                file_name=f"{safe_stem}-quality-findings.csv",
-                mime="text/csv",
-                width="stretch",
-            )
-        return
-
-    documents = [item["name"] for item in uploaded if f'.{item["type"]}' in DOCUMENT_EXTENSIONS]
-    if not documents:
-        st.info("Upload a PDF or TXT file from the Data files panel to extract its text.")
-        return
-
-    file_name = st.selectbox("Document", documents, key="document_lab_file")
-    is_pdf = Path(file_name).suffix.lower() == ".pdf"
-    page_cols = st.columns(2) if is_pdf else []
-    start_page = page_cols[0].number_input("Start page", min_value=1, value=1, step=1) if is_pdf else 1
-    max_pages = page_cols[1].number_input(
-        "Pages to read (max 20)", min_value=1, max_value=20, value=10, step=1
-    ) if is_pdf else 10
-    if st.button("Extract text", type="primary", key="extract_document_button"):
-        try:
-            st.session_state.document_extract = extract_document_text(
-                file_name, start_page=int(start_page), max_pages=int(max_pages)
-            )
-            st.session_state.document_extract_file = file_name
-        except (ImportError, OSError, ValueError, TypeError) as exc:
-            st.session_state.document_extract = {"error": str(exc)}
-            st.session_state.document_extract_file = file_name
-
-    result = st.session_state.get("document_extract")
-    if st.session_state.get("document_extract_file") == file_name and result:
-        if result.get("error"):
-            st.error(result["error"])
-        else:
-            if result.get("message"):
-                st.caption(result["message"])
-            text = result.get("text", "")
-            if text:
-                st.text_area("Extracted text preview", text, height=320, disabled=True)
-                st.download_button(
-                    "Download extracted text",
-                    text,
-                    file_name=f"{Path(file_name).stem}-extracted.txt",
-                    mime="text/plain",
-                    width="stretch",
-                )
-            elif result.get("page_count", 0):
-                st.info("This PDF contains no selectable text. Scanned pages need OCR.")
-
-
 def render_chat_workspace(cfg: dict[str, Any]) -> None:
     """Render the chat view and invoke the configured deep agent on submit."""
-    top_c1, top_c2, top_c3, top_c4 = st.columns([3.4, 1.2, 1.2, 1.2])
+    top_c1, top_c2, top_c3 = st.columns([4.4, 1.3, 1.3])
     with top_c1:
         st.markdown("### Agent Workspace")
         st.caption("Plan, research, analyze data, inspect PDFs, and create files")
@@ -1509,10 +1305,6 @@ def render_chat_workspace(cfg: dict[str, Any]) -> None:
             start_new_chat()
             st.rerun()
     with top_c3:
-        if st.button("Data Lab", key="top_data_lab_btn", width="stretch"):
-            st.session_state.active_page = "data"
-            st.rerun()
-    with top_c4:
         if st.button("Read Blog", key="top_blog_btn", width="stretch"):
             st.session_state.active_page = "blog"
             st.rerun()
@@ -1689,7 +1481,7 @@ if "virtual_files" not in st.session_state:
     st.session_state.virtual_files = {}
 if "selected_file" not in st.session_state:
     st.session_state.selected_file = None
-if "active_page" not in st.session_state:
+if st.session_state.get("active_page") not in {"chat", "blog"}:
     st.session_state.active_page = "chat"
 if "queued_prompt" not in st.session_state:
     st.session_state.queued_prompt = None
@@ -1713,10 +1505,10 @@ with st.sidebar:
         start_new_chat()
         st.rerun()
 
-    nav_cols = st.columns(3)
+    nav_cols = st.columns(2)
     current_page = st.session_state.active_page
     for column, page, label in zip(
-        nav_cols, ("chat", "data", "blog"), ("Chat", "Data Lab", "Blog")
+        nav_cols, ("chat", "blog"), ("Chat", "Blog")
     ):
         with column:
             if st.button(
@@ -1839,8 +1631,6 @@ with st.sidebar:
             "seed_files",
             "active_page",
             "queued_prompt",
-            "document_extract",
-            "document_extract_file",
             "attached_file",
         ):
             st.session_state.pop(k, None)
@@ -1887,7 +1677,5 @@ st.sidebar.markdown(
 
 if st.session_state.active_page == "blog":
     render_blog_page()
-elif st.session_state.active_page == "data":
-    render_data_lab()
 else:
     render_chat_workspace(cfg)

@@ -65,11 +65,10 @@ Use Python 3.11 or newer. The default model is `openai:gpt-4o`.
 2. Leave `StateBackend`, AGENTS context, skills, and sub-agents enabled.
 3. Ask: `Create /notes/hello.txt with the text Hello from the agent, then read it back.`
 4. Confirm the answer appears and the file is visible in the left explorer.
-5. Open Data files and upload a small CSV, JSON, XLSX, PDF, or TXT file.
+5. Attach a small CSV, JSON, XLSX, PDF, or TXT file in chat.
 6. Ask for a chart in normal chat and confirm it renders interactively.
-7. In Data Lab, check tabular quality findings and download the HTML dashboard.
-8. Extract text from a selectable-text PDF; scanned PDFs require OCR.
-9. Ask a current-information question only after adding the Tavily key.
+7. Extract text from a selectable-text PDF; scanned PDFs require OCR.
+8. Ask a current-information question only after adding the Tavily key.
 
 ## 6. Rules for further changes
 

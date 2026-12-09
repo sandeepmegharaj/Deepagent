@@ -104,10 +104,7 @@ API accounts, or independent long-running services.
 - Ask for interactive bar, line, area, scatter, histogram, box, violin, pie,
   or correlation-heatmap charts in the conversation. Chart data is capped at
   500 points; analysis remains capped at 100,000 rows.
-- Upload PDFs or text files for bounded document-text extraction.
-- Open Data Lab to preview quality findings, inspect an interactive missingness
-  chart, and download an HTML dashboard or findings CSV. The HTML chart uses a
-  pinned Plotly CDN and needs an internet connection.
+- Upload PDFs or text files in chat for bounded document-text extraction.
 - Use the LangGraph, Python, AWS, and report-writer skills when relevant.
 - Continue a conversation using the same `thread_id` and checkpointer.
 - Show intermediate planning, tool calls, sub-agent work, and virtual files in
@@ -148,7 +145,7 @@ API accounts, or independent long-running services.
 
 ## 7. Interface
 
-The Streamlit frontend preserves the dark Chat/Blog workspace, adds Data Lab,
+The Streamlit frontend preserves the dark Chat/Blog workspace
 and uses a ChatGPT-like layout: user messages sit in a right-aligned gray
 bubble, while assistant responses remain left-aligned on the canvas. The
 stylesheet uses an Inter/system sans stack for readable Claude-like conversation
@@ -177,18 +174,18 @@ cp .env.example .env
 Then replace the placeholder. Never commit `.env`; it is ignored by the
 project's `.gitignore`.
 
-### Streamlit Cloud
+### Hugging Face Spaces
 
-Open the deployed app's Settings, then Secrets, and add:
+Open your Space's **Settings → Variables and secrets**, and add repository secrets:
 
-```toml
-OPENAI_API_KEY = "your_openai_api_key_here"
-TAVILY_API_KEY = "your_tavily_api_key_here"
+```dotenv
+OPENAI_API_KEY=your_openai_api_key_here
+OPENAI_BASE_URL=your_azure_or_openai_base_url_here
+GROQ_API_KEY=your_groq_api_key_here
+TAVILY_API_KEY=your_tavily_api_key_here
 ```
 
-Tavily is optional for basic chat, but required for live web research. An
-OpenAI key is needed for the default model; configure the selected provider's
-key if you change models.
+`OPENAI_BASE_URL` is optional if using standard OpenAI. Tavily is optional for basic chat, but required for live web research. An OpenAI key is needed for the default model; configure the selected provider's key if you change models.
 
 Do not put a provider key in `streamlit_app.py`, `README.md`, notebooks,
 GitHub issues, screenshots, or chat messages that will be committed.
@@ -208,20 +205,19 @@ GitHub issues, screenshots, or chat messages that will be committed.
 8. Ask: `Create /notes/hello.txt with the text Hello from the agent, then read it back.`
 9. Confirm the file appears in the left explorer and the assistant explains
    what it did.
-10. Upload CSV, JSON, XLSX, PDF, or TXT files in Data files. Check an Excel
-    worksheet, run quality checks in Data Lab, or extract PDF text.
-11. Download and open the HTML dashboard to verify it works without the app.
-12. If testing web research, ask a current-events question and confirm sources
+10. Attach CSV, JSON, XLSX, PDF, or TXT files in chat to check Excel
+    worksheets, run quality checks, generate interactive charts, or extract PDF text.
+11. If testing web research, ask a current-events question and confirm sources
     appear after configuring Tavily.
-13. Before pushing to GitHub, confirm `.env` is not listed by `git status` and
+12. Before pushing to GitHub, confirm `.env` is not listed by `git status` and
     no key appears in the diff.
 
-## 10. GitHub and deployment checklist
+## 10. GitHub and Hugging Face Spaces deployment checklist
 
-- Push the source code, skills, notebooks, `.env.example`, and lock file.
+- Push the source code, `Dockerfile`, `.dockerignore`, skills, notebooks, `.env.example`, and `requirements.txt`.
 - Do not push `.env` or any real secret.
-- In Streamlit Cloud, select `streamlit_app.py` as the main file.
-- Add the secrets in the Streamlit Secrets panel.
+- On Hugging Face Spaces, create a **Docker** Space (`sdk: docker`, `app_port: 7860` in `README.md`).
+- Add `OPENAI_API_KEY` (and optional `OPENAI_BASE_URL`, `GROQ_API_KEY`, `TAVILY_API_KEY`) under Space **Settings → Variables and secrets**.
 - Use the default GPT-4o model for the first deployment.
 - Test a normal question, a file-writing task, and a research task after
   deployment.
